@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secure Connect</title>
+<style>
+:root{--bg:#eef2f1;--panel:#fff;--ink:#14231f;--muted:#5d6f69;--line:#d3dcd9;--accent:#0f766e;--accent-ink:#fff;--warn:#b42318;--mine:#d9f2ee}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1715;--panel:#16231f;--ink:#e6f0ed;--muted:#8fa49d;--line:#2a3b36;--accent:#2dd4bf;--accent-ink:#06201c;--warn:#ff8a7a;--mine:#17403a}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 "Trebuchet MS",Verdana,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2{font-family:Georgia,"Times New Roman",serif;margin:0;letter-spacing:-.01em}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.hidden{display:none!important}
+input,textarea,select{width:100%;padding:.65rem .8rem;border:1px solid var(--line);border-radius:8px;background:var(--panel);margin-top:.25rem}
+label{display:block;font-weight:600;margin-top:.9rem}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);padding:.55rem 1rem;border-radius:8px;font-weight:600}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.link{border:0;background:none;color:var(--accent);padding:0}
+.msg{min-height:1.4em;color:var(--warn);font-size:.9rem;margin:.6rem 0 0}
+
+#auth{min-height:100vh;display:grid;grid-template-columns:1.1fr 1fr}
+.hero{background:var(--accent);color:var(--accent-ink);padding:3rem;display:flex;flex-direction:column;justify-content:flex-end}
+.hero h1{font-size:clamp(2.8rem,7vw,5.5rem);line-height:.95;font-weight:700}
+.hero p{max-width:34ch;opacity:.9;margin-top:1rem}
+.formwrap{display:flex;align-items:center;justify-content:center;padding:2rem}
+.card{width:100%;max-width:380px}
+.card h2{font-size:1.8rem}
+.card button.primary{width:100%;margin-top:1.2rem}
+.swap{margin-top:1rem;color:var(--muted)}
+
+#app{height:100vh;display:grid;grid-template-rows:auto 1fr;min-height:0}
+header{display:flex;align-items:center;gap:1rem;padding:.7rem 1.2rem;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:1.25rem;flex:1}
+nav{display:flex;gap:.3rem}
+nav button{border:0;background:none;color:var(--muted)}
+nav button[aria-selected=true]{background:var(--mine);color:var(--ink)}
+.view{overflow:auto;padding:1.2rem;max-width:1000px;width:100%;margin:0 auto;min-height:0}
+.notes-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem;margin-top:1.2rem}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:1rem;display:flex;flex-direction:column;gap:.4rem}
+.note h3{margin:0;font-size:1.05rem}
+.note p{margin:0;color:var(--muted);white-space:pre-wrap;flex:1}
+.note .row{display:flex;gap:.5rem}
+.empty{color:var(--muted);margin-top:1.2rem}
+
+#chat{grid-template-rows:auto 1fr auto auto;display:grid}
+#chat.hidden{display:none!important}
+.roombar{display:flex;gap:.5rem;align-items:center}
+.roombar input{max-width:200px;margin:0}
+#log{overflow:auto;display:flex;flex-direction:column;gap:.5rem;padding:1rem 0}
+.bubble{max-width:75%;padding:.5rem .8rem;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.bubble.mine{align-self:flex-end;background:var(--mine)}
+.bubble b{display:block;font-size:.8rem;color:var(--muted)}
+.sys{align-self:center;color:var(--muted);font-size:.85rem}
+#typing{height:1.2rem;color:var(--muted);font-size:.85rem}
+.send{display:flex;gap:.5rem}
+.send input{margin:0}
+@media(max-width:760px){#auth{grid-template-columns:1fr}.hero{padding:2rem;min-height:220px}}
+</style>
+</head>
+<body>
+
+<main id="auth">
+  <section class="hero">
+    <h1>Secure<br>Connect</h1>
+    <p>Private notes and live team chat, behind a login.</p>
+  </section>
+  <section class="formwrap">
+    <form class="card" id="authForm">
+      <h2 id="authTitle">Log in</h2>
+      <div id="nameRow" class="hidden"><label for="username">Username</label><input id="username" autocomplete="username" minlength="3"></div>
+      <label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
+      <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required minlength="6">
+      <div id="roleRow" class="hidden"><label for="role">Role</label>
+        <select id="role"><option value="user">User</option><option value="admin">Admin</option></select></div>
+      <p class="msg" id="authMsg" role="alert"></p>
+      <button class="primary" id="authBtn">Log in</button>
+      <p class="swap"><span id="swapText">No account?</span> <button type="button" class="link" id="swapBtn">Sign up</button></p>
+    </form>
+  </section>
+</main>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>Secure Connect</h1>
+    <nav role="tablist">
+      <button role="tab" id="tabNotes" aria-selected="true">Notes</button>
+      <button role="tab" id="tabChat" aria-selected="false">Chat</button>
+    </nav>
+    <span id="who" style="color:var(--muted)"></span>
+    <button id="logout">Log out</button>
+  </header>
+
+  <section id="notes" class="view">
+    <h2>My notes</h2>
+    <form id="noteForm" style="margin-top:1rem">
+      <input id="nTitle" placeholder="Title" aria-label="Note title" required>
+      <textarea id="nContent" rows="3" placeholder="Write something" aria-label="Note content" style="margin-top:.5rem"></textarea>
+      <p class="msg" id="noteMsg"></p>
+      <button class="primary" id="noteBtn">Add note</button>
+      <button type="button" id="noteCancel" class="hidden">Cancel edit</button>
+    </form>
+    <div class="notes-grid" id="noteList"></div>
+    <p class="empty hidden" id="noteEmpty">No notes yet. Add your first one above.</p>
+  </section>
+
+  <section id="chat" class="view hidden">
+    <div class="roombar"><h2>Chat</h2><label for="room" style="margin:0 0 0 auto">Room</label><input id="room" value="general"><button id="joinBtn">Join</button></div>
+    <div id="log" aria-live="polite"></div>
+    <div id="typing"></div>
+    <form class="send" id="chatForm"><input id="chatInput" aria-label="Message" placeholder="Type a message" autocomplete="off"><button class="primary">Send</button></form>
+  </section>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let mode = 'login', me = null, socket = null, editId = null, notes = [];
+
+async function api(url, method = 'GET', body) {
+  const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || 'Request failed');
+  return data;
+}
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- auth ---------- */
+function setMode(m) {
+  mode = m;
+  const signup = m === 'signup';
+  $('authTitle').textContent = $('authBtn').textContent = signup ? 'Create account' : 'Log in';
+  $('nameRow').classList.toggle('hidden', !signup);
+  $('roleRow').classList.toggle('hidden', !signup);
+  $('username').required = signup;
+  $('swapText').textContent = signup ? 'Already registered?' : 'No account?';
+  $('swapBtn').textContent = signup ? 'Log in' : 'Sign up';
+  $('authMsg').textContent = '';
+}
+$('swapBtn').onclick = () => setMode(mode === 'login' ? 'signup' : 'login');
+
+$('authForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('authMsg').textContent = '';
+  const email = $('email').value, password = $('password').value;
+  try {
+    if (mode === 'signup')
+      await api('/api/auth/signup', 'POST', { username: $('username').value, email, password, role: $('role').value });
+    const data = await api('/api/auth/login', 'POST', { email, password });
+    sessionStorage.setItem('token', data.token);
+    start(data.user);
+  } catch (err) { $('authMsg').textContent = err.message; }
+};
+
+$('logout').onclick = async () => {
+  await api('/api/auth/logout', 'POST').catch(() => {});
+  sessionStorage.removeItem('token');
+  socket?.disconnect(); socket = null; me = null;
+  $('app').classList.add('hidden'); $('auth').classList.remove('hidden');
+  $('password').value = ''; setMode('login');
+};
+
+function start(user) {
+  me = user;
+  $('who').textContent = `${user.username} (${user.role})`;
+  $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
+  loadNotes(); connectChat(); showTab('notes');
+}
+
+/* ---------- tabs ---------- */
+function showTab(t) {
+  $('notes').classList.toggle('hidden', t !== 'notes');
+  $('chat').classList.toggle('hidden', t !== 'chat');
+  $('tabNotes').setAttribute('aria-selected', t === 'notes');
+  $('tabChat').setAttribute('aria-selected', t === 'chat');
+}
+$('tabNotes').onclick = () => showTab('notes');
+$('tabChat').onclick = () => showTab('chat');
+
+/* ---------- notes ---------- */
+async function loadNotes() {
+  try { notes = await api('/api/notes'); } catch (e) { $('noteMsg').textContent = e.message; return; }
+  $('noteEmpty').classList.toggle('hidden', notes.length > 0);
+  $('noteList').innerHTML = notes.map((n) => `
+    <article class="note"><h3>${esc(n.title)}</h3><p>${esc(n.content)}</p>
+      <div class="row"><button data-edit="${n._id}">Edit</button><button data-del="${n._id}">Delete</button></div></article>`).join('');
+}
+$('noteList').onclick = async (e) => {
+  const { edit, del } = e.target.dataset;
+  if (del) { await api('/api/notes/' + del, 'DELETE'); loadNotes(); }
+  if (edit) {
+    const n = notes.find((x) => x._id === edit);
+    editId = edit; $('nTitle').value = n.title; $('nContent').value = n.content;
+    $('noteBtn').textContent = 'Save changes'; $('noteCancel').classList.remove('hidden'); $('nTitle').focus();
+  }
+};
+function resetNoteForm() { editId = null; $('noteForm').reset(); $('noteBtn').textContent = 'Add note'; $('noteCancel').classList.add('hidden'); }
+$('noteCancel').onclick = resetNoteForm;
+$('noteForm').onsubmit = async (e) => {
+  e.preventDefault(); $('noteMsg').textContent = '';
+  const body = { title: $('nTitle').value, content: $('nContent').value };
+  try {
+    editId ? await api('/api/notes/' + editId, 'PUT', body) : await api('/api/notes', 'POST', body);
+    resetNoteForm(); loadNotes();
+  } catch (err) { $('noteMsg').textContent = err.message; }
+};
+
+/* ---------- chat ---------- */
+function addLine(html, cls) { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; $('log').append(d); $('log').scrollTop = 1e9; }
+const bubble = (m) => addLine(`<b>${esc(m.username)}</b>${esc(m.text)}`, 'bubble' + (m.username === me.username ? ' mine' : ''));
+function connectChat() {
+  socket = io({ auth: { token: sessionStorage.getItem('token') } });
+  socket.on('connect', joinRoom);
+  socket.on('connect_error', (e) => addLine(esc(e.message), 'sys'));
+  socket.on('system', (t) => addLine(esc(t), 'sys'));
+  socket.on('chatMessage', bubble);
+  let t; socket.on('typing', (u) => { $('typing').textContent = `${u} is typing…`; clearTimeout(t); t = setTimeout(() => $('typing').textContent = '', 1500); });
+}
+async function joinRoom() {
+  const room = $('room').value.trim() || 'general';
+  $('log').innerHTML = '';
+  try { (await api(`/api/chat/${encodeURIComponent(room)}/history`)).forEach(bubble); } catch {}
+  socket.emit('joinRoom', room);
+}
+$('joinBtn').onclick = joinRoom;
+$('chatInput').oninput = () => socket?.emit('typing');
+$('chatForm').onsubmit = (e) => { e.preventDefault(); const v = $('chatInput').value.trim(); if (v) { socket.emit('chatMessage', v); $('chatInput').value = ''; } };
+
+/* resume session (the httpOnly cookie is sent automatically) */
+api('/api/auth/me').then((u) => start({ username: u.username, role: u.role })).catch(() => {});
+</script>
+</body>
+</html>
